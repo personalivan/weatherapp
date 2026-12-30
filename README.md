@@ -3,7 +3,9 @@
 Прогноз погоды на vanilla JS, без сборки и зависимостей. Дизайн — iOS-минимализм
 (глассморфизм, тонкая типографика SF Pro, SVG line-иконки, плавающие цветные «блобы» на фоне).
 
-## Запуск
+**Онлайн:** https://personalivan.github.io/weatherapp/ (GitHub Pages, ветка `main`)
+
+## Запуск локально
 
 ```
 "C:\Users\IAMorozov\Documents\EnglishTrainer\tools\node\node.exe" server.js

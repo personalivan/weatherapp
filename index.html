@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b1026">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Погода">
+  <title>Погода</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css?v=36">
+</head>
+<body>
+  <!-- живой фон -->
+  <div class="bg" aria-hidden="true">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+  </div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="flash" aria-hidden="true"></div>
+  <svg id="rainbow" viewBox="0 0 200 110" aria-hidden="true">
+    <g fill="none" stroke-linecap="round" filter="url(#rb-blur)">
+      <path d="M14 104 A86 86 0 0 1 186 104" stroke="rgba(255,95,95,0.55)" stroke-width="5"/>
+      <path d="M22 104 A78 78 0 0 1 178 104" stroke="rgba(255,179,95,0.5)" stroke-width="5"/>
+      <path d="M30 104 A70 70 0 0 1 170 104" stroke="rgba(255,231,95,0.45)" stroke-width="5"/>
+      <path d="M38 104 A62 62 0 0 1 162 104" stroke="rgba(127,215,127,0.45)" stroke-width="5"/>
+      <path d="M46 104 A54 54 0 0 1 154 104" stroke="rgba(127,178,255,0.4)" stroke-width="5"/>
+      <path d="M54 104 A46 46 0 0 1 146 104" stroke="rgba(176,127,255,0.35)" stroke-width="5"/>
+    </g>
+    <defs><filter id="rb-blur"><feGaussianBlur stdDeviation="1.2"/></filter></defs>
+  </svg>
+
+  <div class="phone">
+    <!-- плавающий поиск -->
+    <div class="topbar">
+      <div class="search">
+        <svg class="icon-search" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
+        </svg>
+        <input id="city-input" type="text" placeholder="Поиск" autocomplete="off" spellcheck="false">
+        <button type="button" id="mic-btn" class="mic-btn" title="Голосовой поиск" aria-label="Голосовой поиск" hidden></button>
+        <ul id="suggestions" class="suggestions" hidden></ul>
+      </div>
+      <button id="fav-btn" class="btn-geo btn-fav" title="В избранное" aria-label="В избранное" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m12 3.2 2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6L3.4 9.5l6-.8z"/>
+        </svg>
+      </button>
+      <button id="units-btn" class="btn-geo" title="Единицы измерения" aria-label="Единицы измерения">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+      <button id="geo-btn" class="btn-geo" title="Моё местоположение" aria-label="Моё местоположение">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- pull-to-refresh -->
+    <div id="ptr" aria-hidden="true"><div class="ptr-spinner"></div></div>
+
+    <div class="scroll" id="scroll">
+      <!-- hero -->
+      <header class="hero" id="weather" hidden>
+        <div class="hero-scene" id="hero-scene">
+          <h1 id="place-name" class="hero-city">—</h1>
+          <div id="hero-icon" class="hero-icon" aria-hidden="true"><div id="hero-icon-inner" class="hi float"></div></div>
+          <div class="hero-temp"><span id="current-temp">—</span><span class="deg">°</span></div>
+          <div class="hero-cond" id="current-desc">—</div>
+          <div class="hero-hl"><span id="hl-max">Макс —°</span><span class="dot">·</span><span id="hl-min">Мин —°</span></div>
+          <div class="hero-cmp" id="hero-cmp" role="status" aria-live="polite"></div>
+          <div class="umbrella-verdict" id="umbrella-verdict" hidden></div>
+          <div class="briefing" id="briefing" hidden></div>
+        </div>
+      </header>
+
+      <!-- почасовой -->
+      <section class="card" id="card-hourly" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="clock"></span>
+          <span>Почасовой прогноз</span>
+          <div class="seg" id="hour-seg">
+            <button type="button" data-h="24" class="on">24 ч</button>
+            <button type="button" data-h="48">48 ч</button>
+          </div>
+          <button type="button" class="hmode-btn" id="hmode-btn" title="Кривая: температура или ощущается">Т°</button>
+          <button type="button" class="hmode-btn" id="now-btn" title="Вернуть график к текущему часу" hidden>Сейчас</button>
+        </div>
+        <div id="hour-detail" class="hour-detail" hidden></div>
+        <div id="hourly" class="hourly"></div>
+        <canvas id="day-pulse" class="day-pulse" height="18" aria-hidden="true"></canvas>
+        <div class="pulse-note" id="pulse-note" hidden></div>
+      </section>
+
+      <!-- плитки -->
+      <section class="tiles" id="tiles" hidden>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="thermometer"></span>Ощущается</div>
+          <div class="tile-value" id="t-feels">—</div>
+          <div class="tile-sub" id="t-feels-sub">С учётом ветра и влажности</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="wind"></span>Ветер<span class="wdir" id="wind-arrow" title="Направление ветра"></span></div>
+          <div class="tile-value" id="t-wind">—</div>
+          <div class="tile-sub" id="t-wind-sub">—</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="droplet"></span>Влажность</div>
+          <div class="tile-value" id="t-humidity">—</div>
+          <div class="tile-sub" id="t-humidity-sub">—</div>
+          <svg class="spark" id="spark-hum" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
+        <div class="tile" id="tile-air" hidden>
+          <div class="tile-head"><span class="tile-ico" data-ico="air"></span>Воздух</div>
+          <div class="tile-value" id="t-air">—</div>
+          <div class="tile-sub" id="t-air-sub">Плотность, кг/м³</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="gauge"></span>Давление</div>
+          <div class="tile-value" id="t-pressure">—</div>
+          <div class="tile-sub" id="t-pressure-sub">—</div>
+          <svg class="spark" id="spark-press" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="sun-small"></span>УФ-индекс</div>
+          <div class="tile-value" id="t-uv">—</div>
+          <div class="tile-sub" id="t-uv-sub">—</div>
+        </div>
+        <div class="tile" id="tile-rad" hidden>
+          <div class="tile-head"><span class="tile-ico" data-ico="sun-small"></span>Солнце · панели</div>
+          <div class="tile-value" id="t-rad">—</div>
+          <div class="tile-sub" id="t-rad-sub">Вт/м² сейчас</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="moon"></span>Луна</div>
+          <div class="tile-value" id="t-moon">—</div>
+          <div class="tile-sub" id="t-moon-sub">—</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="eye"></span>Видимость</div>
+          <div class="tile-value" id="t-vis">—</div>
+          <div class="tile-sub" id="t-vis-sub">—</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="cloud"></span>Облачность</div>
+          <div class="tile-value" id="t-cloud">—</div>
+          <div class="tile-sub" id="t-cloud-sub">—</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="snow-line"></span>Снеговая линия</div>
+          <div class="tile-value" id="t-frz">—</div>
+          <div class="tile-sub" id="t-frz-sub">—</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="thunder"></span>Гроза</div>
+          <div class="tile-value" id="t-cape">—</div>
+          <div class="tile-sub" id="t-cape-sub">—</div>
+        </div>
+        <div class="tile" id="tile-water" hidden>
+          <div class="tile-head"><span class="tile-ico" data-ico="waves"></span>Вода</div>
+          <div class="tile-value" id="t-water">—</div>
+          <div class="tile-sub" id="t-water-sub">Температура у берега</div>
+        </div>
+        <div class="tile" id="tile-snow" hidden>
+          <div class="tile-head"><span class="tile-ico" data-ico="snow"></span>Снег</div>
+          <div class="tile-value" id="t-snow">—</div>
+          <div class="tile-sub" id="t-snow-sub">Высота покрова</div>
+        </div>
+        <div class="tile" id="tile-soil" hidden>
+          <div class="tile-head"><span class="tile-ico" data-ico="sprout"></span>Грунт</div>
+          <div class="tile-value" id="t-soil">—</div>
+          <div class="tile-sub" id="t-soil-sub">Температура на глубине 7 см</div>
+        </div>
+        <div class="tile" id="tile-fire" hidden>
+          <div class="tile-head"><span class="tile-ico" data-ico="flame"></span>Пожароопасность</div>
+          <div class="tile-value" id="t-fire">—</div>
+          <div class="tile-sub" id="t-fire-sub">Индекс Нестерова</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span class="tile-ico" data-ico="shirt"></span>Сушка белья</div>
+          <div class="tile-value" id="t-dry">—</div>
+          <div class="tile-sub" id="t-dry-sub">—</div>
+        </div>
+      </section>
+
+      <!-- радар осадков -->
+      <section class="card" id="card-radar" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="radar"></span>
+          <span>Радар осадков</span>
+          <button type="button" class="radar-zoom" id="radar-zd" aria-label="Отдалить">−</button>
+          <button type="button" class="radar-zoom" id="radar-zi" aria-label="Приблизить">+</button>
+          <button type="button" class="hmode-btn" id="radar-sat" hidden>Спутник</button>
+          <button type="button" class="radar-play" id="radar-play" aria-label="Пуск/пауза"></button>
+        </div>
+        <div class="radar-wrap">
+          <canvas id="radar-canvas"></canvas>
+          <canvas id="radar-wind" height="90" aria-hidden="true"></canvas>
+          <span class="radar-time" id="radar-time">—</span>
+        </div>
+        <div class="radar-note">Прошедший час и прогноз на 30 минут · RainViewer · © OpenStreetMap</div>
+      </section>
+
+      <!-- роза ветров -->
+      <section class="card" id="card-windrose" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="navigation"></span>
+          <span>Роза ветров · 24 ч</span>
+        </div>
+        <div class="windrose-wrap">
+          <svg id="windrose" viewBox="0 0 100 100" aria-hidden="true"></svg>
+          <div class="windrose-note" id="windrose-note"></div>
+        </div>
+      </section>
+
+    <!-- качество воздуха -->
+      <section class="card" id="card-aqi" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="wind"></span>
+          <span>Качество воздуха</span>
+        </div>
+        <div class="aqi-row">
+          <div class="aqi-value" id="aqi-value">—</div>
+          <div class="aqi-main">
+            <div class="aqi-label" id="aqi-label">Загружаем…</div>
+            <div class="aqi-sub" id="aqi-sub"></div>
+          </div>
+        </div>
+        <div class="aqi-bar">
+          <span class="aqi-marker" id="aqi-marker"></span>
+        </div>
+        <div class="aqi-scale"><span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100+</span></div>
+      </section>
+
+      <!-- пыльца -->
+      <section class="card" id="card-pollen" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="flower"></span>
+          <span>Пыльца</span>
+        </div>
+        <div class="pollen-grid" id="pollen-grid"></div>
+      </section>
+
+      <!-- солнце -->
+      <section class="card" id="card-sun" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="sunrise"></span>
+          <span>Солнце</span>
+        </div>
+        <div class="sun-arc-wrap">
+          <svg id="sun-arc" viewBox="0 0 320 140" aria-hidden="true"></svg>
+          <div class="sun-times">
+            <div><span class="sun-label">Восход</span><span id="sun-rise" class="sun-time">—</span></div>
+            <div class="right"><span class="sun-label">Закат</span><span id="sun-set" class="sun-time">—</span></div>
+          </div>
+          <div class="sun-note" id="sun-note">—</div>
+        </div>
+        <div class="sun-golden" id="sun-golden"></div>
+        <div class="sun-golden sun-sunshine" id="sun-sunshine"></div>
+        <div class="sun-golden sun-sunshine" id="sun-quality"></div>
+        <div class="sun-golden sun-sunshine" id="sun-extra"></div>
+      </section>
+
+      <!-- советы на день -->
+      <section class="card" id="card-tips" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="bulb"></span>
+          <span>Советы на день</span>
+        </div>
+        <ul class="tips" id="tips"></ul>
+      </section>
+
+      <!-- лучшее время для прогулки -->
+      <section class="card" id="card-walk" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="walk"></span>
+          <span>Лучшее время для прогулки</span>
+        </div>
+        <div class="walk-row" id="walk-res">—</div>
+      </section>
+
+      <!-- прогулка с собакой -->
+      <section class="card" id="card-dog" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="dog"></span>
+          <span>Прогулка с собакой</span>
+        </div>
+        <div class="month30-note" id="dog-note"></div>
+      </section>
+
+      <!-- год назад -->
+      <section class="card" id="card-year" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="history"></span>
+          <span>Год назад</span>
+        </div>
+        <div class="year-row" id="year-row">Загружаем…</div>
+        <div class="year-row year-climate" id="climate-row" hidden></div>
+        <div class="year-row year-climate" id="accuracy-row" hidden></div>
+      </section>
+
+      <!-- осадки за 7 дней -->
+      <section class="card" id="card-rain7" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="chart"></span>
+          <span>Осадки за 7 дней</span>
+        </div>
+        <div class="rain7-total" id="rain7-total"></div>
+        <svg id="rain7-bars" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="rain7-labels" id="rain7-labels"></div>
+        <div class="rain7-total" id="rain7-records" hidden></div>
+      </section>
+
+      <!-- свежий снег за 30 дней -->
+      <section class="card" id="card-snow30" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="snow"></span>
+          <span>Свежий снег за 30 дней</span>
+        </div>
+        <div class="rain7-total" id="snow30-total"></div>
+        <svg id="snow30-bars" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="rain7-labels" id="snow30-labels"></div>
+        <div class="month30-note" id="snow30-note"></div>
+      </section>
+
+      <!-- зимние активности -->
+      <section class="card" id="card-winter" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="snow"></span>
+          <span>Лыжи и санки</span>
+        </div>
+        <div class="month30-note" id="winter-note"></div>
+      </section>
+
+      <!-- таяние и сосульки -->
+      <section class="card" id="card-icicle" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="icicle"></span>
+          <span>Таяние и сосульки</span>
+        </div>
+        <div class="month30-note" id="icicle-note"></div>
+      </section>
+
+      <!-- лёд на водоёме -->
+      <section class="card" id="card-ice" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="ice"></span>
+          <span>Лёд на водоёме</span>
+        </div>
+        <div class="month30-note" id="ice-note"></div>
+      </section>
+
+      <!-- грибы -->
+      <section class="card" id="card-mushroom" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="mushroom"></span>
+          <span>Грибы</span>
+        </div>
+        <div class="month30-note" id="mushroom-note"></div>
+      </section>
+
+      <!-- гардероб на неделю -->
+      <section class="card" id="card-wardrobe" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="shirt"></span>
+          <span>Гардероб на неделю</span>
+        </div>
+        <div class="wardrobe-grid" id="wardrobe-grid"></div>
+      </section>
+
+      <!-- дачник: полив по ET0, грунт, GDD -->
+      <section class="card" id="card-dacha" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="sprout"></span>
+          <span>Дачник</span>
+        </div>
+        <div class="month30-note" id="dacha-note"></div>
+        <canvas id="dacha-spark" class="dacha-spark" height="90" aria-hidden="true"></canvas>
+      </section>
+
+      <!-- наблюдение за звёздами -->
+      <section class="card" id="card-stars" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="star"></span>
+          <span>Когда смотреть на звёзды</span>
+        </div>
+        <div class="month30-note" id="stars-note"></div>
+      </section>
+
+      <!-- проветривание -->
+      <section class="card" id="card-vent" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="wind"></span>
+          <span>Проветривание</span>
+        </div>
+        <div class="month30-note" id="vent-note"></div>
+      </section>
+
+      <!-- сводка по частям суток -->
+      <section class="card" id="card-dayparts" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="clock"></span>
+          <span>По частям суток</span>
+        </div>
+        <div class="dayparts" id="dayparts"></div>
+        <div class="month30-note" id="extremes-note"></div>
+      </section>
+
+      <!-- клёв -->
+      <section class="card" id="card-fish" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="waves"></span>
+          <span>Клёв</span>
+        </div>
+        <div class="month30-note" id="fish-note"></div>
+      </section>
+
+      <!-- события недели -->
+      <section class="card" id="card-events" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="calendar"></span>
+          <span>События недели</span>
+        </div>
+        <div class="month30-note" id="events-note"></div>
+      </section>
+
+      <!-- год температур (климат-норма) -->
+      <section class="card" id="card-yearcurve" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="chart"></span>
+          <span>Год температур</span>
+        </div>
+        <svg id="yearcurve" viewBox="0 0 320 130" aria-hidden="true"></svg>
+        <div class="month30-note" id="yearcurve-note"></div>
+      </section>
+
+      <!-- осадки по 15 минут -->
+      <section class="card" id="card-nowcast" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="umbrella"></span>
+          <span>Осадки в ближайшие 2 часа</span>
+        </div>
+        <div id="nowcast-summary" class="nowcast-summary">—</div>
+        <div id="nowcast-chart" class="nowcast-chart"></div>
+      </section>
+
+      <!-- 7/16 дней -->
+      <section class="card" id="card-daily" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="calendar"></span>
+          <span>Прогноз</span>
+          <div class="seg" id="day-seg">
+            <button type="button" data-d="7" class="on">7 дней</button>
+            <button type="button" data-d="16">16 дней</button>
+          </div>
+        </div>
+        <div id="daily" class="daily"></div>
+      </section>
+
+      <!-- сравнение городов -->
+      <section class="card" id="card-compare" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="compare"></span>
+          <span>Сравнить города</span>
+        </div>
+        <div class="cmp-search">
+          <input id="cmp-input" type="text" placeholder="Добавить город…" autocomplete="off" spellcheck="false">
+          <ul id="cmp-list" class="suggestions" hidden></ul>
+        </div>
+        <div id="cmp-res" class="cmp-res" hidden></div>
+      </section>
+
+      <!-- избранные города: сводка -->
+      <section class="card" id="card-favs" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="star"></span>
+          <span>Избранные города</span>
+        </div>
+        <div id="favs-list" class="favs-list"></div>
+      </section>
+
+      <!-- самочувствие -->
+      <section class="card" id="card-health" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="heart"></span>
+          <span>Самочувствие</span>
+        </div>
+        <div class="walk-row" id="health-res">—</div>
+      </section>
+
+      <!-- неделя в избранных городах -->
+      <section class="card" id="card-favweek" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="calendar"></span>
+          <span>Неделя в избранных</span>
+        </div>
+        <div class="favweek-grid" id="favweek-grid"></div>
+      </section>
+
+      <!-- тренд температуры на неделю -->
+      <section class="card" id="card-weektrend" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="chart"></span>
+          <span>Тренд на неделю</span>
+        </div>
+        <svg id="week-trend" viewBox="0 0 320 150" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="week-norm" id="week-norm"></div>
+        <div class="week-norm" id="week-vs" hidden></div>
+        <div class="week-norm" id="acc-note" hidden></div>
+        <div class="week-norm" id="trend-extra" hidden></div>
+        <div class="month30-note" id="heat-note"></div>
+        <div class="month30-note" id="warm-note"></div>
+      </section>
+
+      <!-- выходные -->
+      <section class="card" id="card-weekend" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="calendar"></span>
+          <span>Выходные</span>
+        </div>
+        <div class="walk-row" id="weekend-res">—</div>
+        <div class="month30-note" id="weekend-favs" hidden></div>
+      </section>
+
+      <!-- последние 30 дней -->
+      <section class="card" id="card-month30" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="history"></span>
+          <span>Последние 30 дней</span>
+        </div>
+        <svg id="month30" viewBox="0 0 320 150" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="month30-note" id="month30-note"></div>
+      </section>
+
+      <!-- погода вокруг -->
+      <section class="card" id="card-nearby" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="navigation"></span>
+          <span>Погода вокруг</span>
+        </div>
+        <div id="nearby-list" class="nearby-list"></div>
+      </section>
+
+      <!-- дневник погоды -->
+      <section class="card" id="card-diary" hidden>
+        <div class="card-head">
+          <span class="card-ico" data-ico="history"></span>
+          <span>Дневник погоды</span>
+        </div>
+        <svg id="diary-chart" viewBox="0 0 320 130" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="month30-note" id="diary-note"></div>
+        <button type="button" class="link-btn" id="diary-csv" hidden>Скачать CSV дневника</button>
+      </section>
+
+      <footer class="footer" id="footer" hidden>
+        Обновлено в <span id="updated" role="status" aria-live="polite">—</span> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
+        · <a href="mini.html" target="_blank" rel="noopener">Мини-виджет</a>
+        · <button type="button" id="share-btn" class="link-btn">Поделиться</button>
+        · <button type="button" id="copy-btn" class="link-btn">Копировать</button>
+        · <button type="button" id="speak-btn" class="link-btn">Слушать</button>
+        · <button type="button" id="sound-btn" class="link-btn">Шум дождя</button>
+        · <button type="button" id="notify-btn" class="link-btn" hidden>Уведомления</button>
+        · <button type="button" id="csv-btn" class="link-btn">Скачать CSV</button>
+        · <button type="button" id="csv-week-btn" class="link-btn">CSV недели</button>
+        · <button type="button" id="ics-btn" class="link-btn">Календарь (.ics)</button>
+        · <button type="button" id="a11y-btn" class="link-btn">Доступность</button>
+        · <button type="button" id="print-btn" class="link-btn">Печать</button>
+      </footer>
+      <div class="offline-note" id="offline-note" hidden></div>
+    </div>
+
+    <!-- загрузка / ошибка -->
+    <div class="overlay" id="loader">
+      <div class="spinner"></div>
+      <p>Загружаем погоду…</p>
+    </div>
+    <div class="overlay" id="error" role="alert" hidden>
+      <span class="card-ico big" data-ico="fog"></span>
+      <p id="error-text">Не удалось загрузить погоду</p>
+      <button id="retry-btn" class="btn">Повторить</button>
+    </div>
+
+    <!-- единицы измерения -->
+    <!-- доступность: крупный текст, контраст, анимации, скрытие карточек, экспорт данных -->
+    <div class="overlay sheet" id="a11y-overlay" hidden>
+      <div class="sheet-card">
+        <div class="sheet-title">Доступность и данные</div>
+        <div class="u-row"><span>Крупный текст</span>
+          <div class="seg u-seg" id="seg-bigtext"><button type="button" data-v="off" class="on">Обычный</button><button type="button" data-v="on">Крупный</button></div>
+        </div>
+        <div class="u-row"><span>Контраст</span>
+          <div class="seg u-seg" id="seg-contrast"><button type="button" data-v="off" class="on">Обычный</button><button type="button" data-v="on">Высокий</button></div>
+        </div>
+        <div class="u-row"><span>Анимации</span>
+          <div class="seg u-seg" id="seg-anim"><button type="button" data-v="on" class="on">Обычные</button><button type="button" data-v="off">Меньше</button></div>
+        </div>
+        <div class="u-row u-col"><span>Показ карточек</span>
+          <div class="hide-cards" id="hide-cards"></div>
+        </div>
+        <div class="u-row u-col alerts-form">
+          <span>Оповещать, если сегодня:</span>
+          <label class="alert-row">ветер ≥ <input type="number" id="al-wind" min="0" step="1" inputmode="numeric" placeholder="—"> м/с</label>
+          <label class="alert-row">холоднее <input type="number" id="al-tmin" step="1" inputmode="numeric" placeholder="—"> °C</label>
+          <label class="alert-row">осадки ≥ <input type="number" id="al-pr" min="0" step="1" inputmode="numeric" placeholder="—"> мм</label>
+        </div>
+        <div class="sheet-actions">
+          <button type="button" class="btn ghost" id="exp-btn">Экспорт данных</button>
+          <button type="button" class="btn ghost" id="imp-btn">Импорт данных</button>
+          <input type="file" id="imp-file" accept=".json,application/json" hidden>
+        </div>
+        <button class="btn" id="a11y-close">Готово</button>
+      </div>
+    </div>
+
+    <div class="overlay sheet" id="units-overlay" hidden>
+      <div class="sheet-card">
+        <div class="sheet-title">Единицы измерения</div>
+        <div class="u-row"><span>Температура</span>
+          <div class="seg u-seg" id="seg-temp"><button type="button" data-v="c" class="on">°C</button><button type="button" data-v="f">°F</button></div>
+        </div>
+        <div class="u-row"><span>Ветер</span>
+          <div class="seg u-seg" id="seg-wind"><button type="button" data-v="kmh" class="on">км/ч</button><button type="button" data-v="ms">м/с</button></div>
+        </div>
+        <div class="u-row"><span>Давление</span>
+          <div class="seg u-seg" id="seg-press"><button type="button" data-v="mmhg" class="on">мм рт. ст.</button><button type="button" data-v="hpa">гПа</button></div>
+        </div>
+        <div class="u-row"><span>Теплоощущение</span>
+          <div class="seg u-seg" id="seg-comfort"><button type="button" data-v="norm" class="on">Обычный</button><button type="button" data-v="cold">Мерзляк</button><button type="button" data-v="hot">Закалён</button></div>
+        </div>
+        <button class="btn" id="units-close">Готово</button>
+      </div>
+    </div>
+
+    <!-- карточка-поделиться -->
+    <div class="overlay sheet" id="share-overlay" hidden>
+      <div class="sheet-card">
+        <div class="sheet-title">Карточка погоды</div>
+        <img id="share-img" alt="Карточка погоды">
+        <div class="sheet-actions">
+          <a class="btn" id="share-dl" download="weather.png">Скачать</a>
+          <button class="btn" id="share-send" hidden>Отправить</button>
+          <button class="btn ghost" id="share-link">Ссылка на город</button>
+          <button class="btn ghost" id="share-close">Закрыть</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=36"></script>
+</body>
+</html>

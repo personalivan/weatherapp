@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1026">
+  <title>Погода — мини</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+      color: #f5f7fa;
+      background: linear-gradient(180deg, #0b1026 0%, #16233f 100%);
+      display: grid;
+      place-items: center;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    .w { text-align: center; padding: 24px; }
+    .city { font-size: 20px; font-weight: 500; color: rgba(245,247,250,0.75); }
+    .ico { width: 92px; height: 92px; margin: 12px auto 0; }
+    .ico svg { width: 100%; height: 100%; }
+    .temp { font-size: 96px; font-weight: 200; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .desc { font-size: 17px; font-weight: 500; color: rgba(245,247,250,0.6); margin-top: 4px; }
+    .hl { font-size: 15px; font-weight: 500; margin-top: 8px; color: rgba(245,247,250,0.55); }
+    .upd { font-size: 12px; color: rgba(245,247,250,0.35); margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <div class="w">
+    <div class="city" id="m-city">—</div>
+    <div class="ico" id="m-ico"></div>
+    <div class="temp"><span id="m-temp">—</span>°</div>
+    <div class="desc" id="m-desc">—</div>
+    <div class="hl" id="m-hl"></div>
+    <div class="upd" id="m-upd">загрузка…</div>
+  </div>
+  <script>
+  "use strict";
+  var FORECAST = "https://api.open-meteo.com/v1/forecast";
+  /* компактный набор иконок — только линии */
+  var C = '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>';
+  var IC = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M4.8 4.8l1.4 1.4M17.8 17.8l1.4 1.4M19.2 4.8l-1.4 1.4M6.2 17.8l-1.4 1.4"/>',
+    moon: '<path d="M20.4 14.2A8.3 8.3 0 0 1 9.8 3.6a8.3 8.3 0 1 0 10.6 10.6z"/>',
+    cloud: C,
+    rain: C + '<path d="M8 20v-3M12 21v-3M16 20v-3"/>',
+    snow: C + '<path d="M8 20h.01M12 21h.01M16 20h.01M8 16.5h.01M16 16.5h.01M12 17.5h.01"/>',
+    thunder: C + '<path d="m13 14-2.5 4h3.5L11.5 22"/>',
+  };
+  var WMO = {
+    0:["Ясно","sun","moon"],1:["Ясно","sun","moon"],2:["Переменная облачность","cloud","cloud"],3:["Пасмурно","cloud","cloud"],
+    45:["Туман","cloud","cloud"],48:["Изморозь","cloud","cloud"],
+    51:["Морось","rain","rain"],53:["Морось","rain","rain"],55:["Морось","rain","rain"],
+    56:["Ледяная морось","rain","rain"],57:["Ледяная морось","rain","rain"],
+    61:["Дождь","rain","rain"],63:["Дождь","rain","rain"],65:["Дождь","rain","rain"],
+    66:["Ледяной дождь","rain","rain"],67:["Ледяной дождь","rain","rain"],
+    71:["Снег","snow","snow"],73:["Снег","snow","snow"],75:["Снег","snow","snow"],77:["Снег","snow","snow"],
+    80:["Ливень","rain","rain"],81:["Ливень","rain","rain"],82:["Ливень","rain","rain"],
+    85:["Снегопад","snow","snow"],86:["Снегопад","snow","snow"],
+    95:["Гроза","thunder","thunder"],96:["Гроза","thunder","thunder"],99:["Гроза","thunder","thunder"],
+  };
+  function ico(n) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="#f5f7fa" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">' + (IC[n] || IC.cloud) + "</svg>";
+  }
+  function load() {
+    var place;
+    try { place = JSON.parse(localStorage.getItem("weather.place")); } catch (e) {}
+    if (!place) place = { name: "Москва", latitude: 55.7522, longitude: 37.6156 };
+    var p = new URLSearchParams({
+      latitude: place.latitude, longitude: place.longitude,
+      current: "temperature_2m,is_day,weather_code",
+      daily: "temperature_2m_max,temperature_2m_min",
+      timezone: "auto", forecast_days: "1",
+    });
+    fetch(FORECAST + "?" + p).then(function (r) { return r.json(); }).then(function (d) {
+      var c = d.current;
+      var e = WMO[c.weather_code] || ["—", "cloud", "cloud"];
+      document.getElementById("m-city").textContent = place.name;
+      document.getElementById("m-ico").innerHTML = ico(c.is_day ? e[1] : e[2]);
+      document.getElementById("m-temp").textContent = Math.round(c.temperature_2m);
+      document.getElementById("m-desc").textContent = e[0];
+      document.getElementById("m-hl").textContent =
+        "Макс " + Math.round(d.daily.temperature_2m_max[0]) + "° · Мин " + Math.round(d.daily.temperature_2m_min[0]) + "°";
+      document.getElementById("m-upd").textContent = "обновлено в " + c.time.slice(11, 16);
+    }).catch(function () {
+      document.getElementById("m-upd").textContent = "нет соединения — повтор через минуту";
+      setTimeout(load, 60000);
+    });
+  }
+  load();
+  setInterval(load, 15 * 60 * 1000);
+  </script>
+</body>
+</html>
